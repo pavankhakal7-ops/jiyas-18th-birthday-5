@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Surprise Birthday</title>
+  <link rel="icon" href="data:;base64,iVBORw0KGgo=" />
+  <style>
+    /* ----- Simple Reset ----- */
+    *{box-sizing:border-box;margin:0;padding:0}
+    html,body,#app{height:100%}
+    body{font-family:Inter,system-ui,Segoe UI,Roboto,'Helvetica Neue',Arial;background:#0b1020;color:#fff;overflow:hidden}
+
+    /* ----- Canvas (fireworks/confetti) ----- */
+    #bg-canvas{position:fixed;inset:0;pointer-events:none;z-index:1}
+
+    /* ----- Sections ----- */
+    .section{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;padding:20px;text-align:center}
+    .hidden{display:none}
+
+    /* ----- Landing ----- */
+    .hero{z-index:2}
+    .title{font-size:clamp(28px,6vw,56px);letter-spacing:3px;margin-bottom:18px;line-height:1}
+    .subtitle{opacity:0.9;margin-bottom:20px}
+    .start-btn{background:linear-gradient(90deg,#ff7a18,#af002d);border:none;padding:14px 28px;border-radius:12px;font-weight:700;font-size:18px;cursor:pointer;box-shadow:0 8px 30px rgba(175,0,45,0.25)}
+
+    /* ----- Slideshow ----- */
+    .gallery{gap:12px;z-index:2}
+    .photo{width:min(720px,94vw);height:min(480px,60vh);border-radius:14px;overflow:hidden;box-shadow:0 14px 40px rgba(2,6,23,0.6);background:#111;display:flex;align-items:center;justify-content:center}
+    .photo img{width:100%;height:100%;object-fit:cover}
+    .caption{margin-top:10px;font-size:18px}
+    .controls{margin-top:8px;display:flex;gap:10px;align-items:center;justify-content:center}
+    .icon-btn{background:transparent;border:1px solid rgba(255,255,255,0.1);padding:8px 12px;border-radius:10px;color:#fff;cursor:pointer}
+
+    /* ----- Cake ----- */
+    .cake-wrap{display:flex;flex-direction:column;align-items:center;gap:14px}
+    .cake{width:300px;height:200px;border-radius:18px;background:linear-gradient(#f9c1a3,#f19e7a);position:relative;display:flex;align-items:center;justify-content:center}
+    .candle{position:absolute;top:-34px;left:50%;transform:translateX(-50%);width:14px;height:36px;background:#fff;border-radius:6px}
+    .flame{position:absolute;top:-14px;left:50%;transform:translateX(-50%);width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#ffd05b,#ff6b6b)}
+    .slice{position:absolute;right:-10px;bottom:0;width:60px;height:120%;background:rgba(0,0,0,0.06);transform-origin:left bottom;border-radius:4px}
+    .cut-btn{background:linear-gradient(90deg,#7ee8fa,#80ff72);border:none;padding:12px 18px;border-radius:10px;font-weight:700;cursor:pointer}
+
+    /* ----- Finale ----- */
+    .finale{z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+    .huge{font-size:clamp(28px,6vw,72px);font-weight:900;text-transform:uppercase;letter-spacing:2px}
+    .from{font-size:22px;opacity:0.95}
+
+    /* ----- Small responsive tweaks ----- */
+    @media (max-width:480px){.title{font-size:26px}.photo{height:44vh}.cake{width:220px;height:160px}}
+  </style>
+</head>
+<body>
+  <canvas id="bg-canvas"></canvas>
+
+  <!-- Landing -->
+  <div id="landing" class="section hero">
+    <div class="title" id="animated-title">🎉 Happy Birthday, <span id="friend-name">Friend</span>! 🎉</div>
+    <div class="subtitle">Tap to start the surprise</div>
+    <button id="start-btn" class="start-btn">Tap to Start</button>
+  </div>
+
+  <!-- Gallery -->
+  <div id="gallery" class="section hidden">
+    <div class="gallery">
+      <div class="photo"><img id="photo-img" src="assets/images/photo1.jpg" alt="photo" loading="lazy"></div>
+      <div class="caption" id="photo-caption">A lovely memory...</div>
+      <div class="controls">
+        <button id="prev-btn" class="icon-btn">◀ Prev</button>
+        <button id="next-btn" class="icon-btn">Next ▶</button>
+        <button id="to-cake" class="icon-btn">Go to Cake</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cake -->
+  <div id="cake" class="section hidden">
+    <div class="cake-wrap">
+      <div class="cake" id="cake-visual">
+        <div class="slice" id="cake-slice" style="transform: rotate(0deg);"></div>
+        <div class="candle"></div>
+        <div class="flame"></div>
+      </div>
+      <div>Make a wish & cut the cake!</div>
+      <button id="cut-btn" class="cut-btn">Cut the Cake</button>
+    </div>
+  </div>
+
+  <!-- Finale -->
+  <div id="finale" class="section hidden">
+    <div class="finale">
+      <div class="huge" id="final-text">HUGE HAPPY BIRTHDAY!</div>
+      <div class="from">From <span id="from-name">Pavan ❤</span></div>
+    </div>
+  </div>
+
+  <!-- Scripts (CDNs) -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+
+  <script>
+    // --------- CUSTOMIZE HERE ----------
+    const FRIEND_NAME = "[Friend's Name]";   // <<-- change to your friend's name
+    const FROM_NAME = "Pavan ❤";            // <<-- change if you want
+    const ENABLE_MUSIC = false;              // set true and add assets/sounds/hbd.mp3 if you want music
+
+    // Photo filenames should exist in assets/images/ folder
+    const PHOTOS = [
+      'assets/images/photo1.jpg',
+      'assets/images/photo2.jpg',
+      'assets/images/photo3.jpg',
+      'assets/images/photo4.jpg',
+      'assets/images/photo5.jpg',
+      'assets/images/photo6.jpg'
+    ];
+
+    const QUOTES = [
+      'Zindagi ke iss khaas din pe, har khushi tumhare saath ho.',
+      'Smile today, cake tomorrow, party forever. 🎂',
+      'Cheers to the memories we\\'ve made and those yet to come.',
+      'Tumhari har subah, ek nayi khushi le aaye.',
+      'More laughs, more code, more cake — Happy Birthday!',
+      'Best wishes and huge hugs from your dost, Pavan.'
+    ];
+    // -------------------------------------
+
+    // DOM
+    const canvas = document.getElementById('bg-canvas');
+    const ctx = canvas.getContext('2d');
+    const landing = document.getElementById('landing');
+    const gallery = document.getElementById('gallery');
+    const cake = document.getElementById('cake');
+    const finale = document.getElementById('finale');
+    const startBtn = document.getElementById('start-btn');
+    const friendNameEl = document.getElementById('friend-name');
+    const fromNameEl = document.getElementById('from-name');
+    const photoImg = document.getElementById('photo-img');
+    const caption = document.getElementById('photo-caption');
+    const prevBtn = document.getElementById('prev-btn');
+    const nextBtn = document.getElementById('next-btn');
+    const toCakeBtn = document.getElementById('to-cake');
+    const cutBtn = document.getElementById('cut-btn');
+    const cakeSlice = document.getElementById('cake-slice');
+    const finalText = document.getElementById('final-text');
+
+    friendNameEl.innerText = FRIEND_NAME;
+    fromNameEl.innerText = FROM_NAME;
+
+    let idx = 0;
+    function showPhoto(i){
+      idx = (i + PHOTOS.length) % PHOTOS.length;
+      photoImg.src = PHOTOS[idx];
+      caption.innerText = QUOTES[idx] || '';
+    }
+
+    prevBtn.onclick = ()=>showPhoto(idx-1);
+    nextBtn.onclick = ()=>showPhoto(idx+1);
+    toCakeBtn.onclick = ()=>{ gallery.classList.add('hidden'); cake.classList.remove('hidden'); triggerConfettiBurst(); }
+
+    showPhoto(0);
+
+    // --- audio (optional) ---
+    let audio=null;
+    if(ENABLE_MUSIC){ audio = new Audio('assets/sounds/hbd.mp3'); audio.loop = false }
+
+    // --- simple title animation letters ---
+    function animateTitle(){
+      const el = document.getElementById('animated-title');
+      const text = el.innerText;
+      el.innerHTML = '';
+      const chars = Array.from(text);
+      chars.forEach((c,i)=>{
+        const span = document.createElement('span'); span.innerText = c;
+        span.style.opacity = 0; span.style.display='inline-block'; span.style.transform='translateY(8px)';
+        el.appendChild(span);
+        setTimeout(()=>{ span.style.transition='all 400ms cubic-bezier(.2,.9,.3,1)'; span.style.opacity=1; span.style.transform='translateY(0)'; }, 80*i);
+      });
+    }
+    animateTitle();
+
+    // --- start button handler: shows gallery and enables audio ---
+    startBtn.addEventListener('click', ()=>{
+      landing.classList.add('hidden');
+      gallery.classList.remove('hidden');
+      resizeCanvas();
+      spawnFireworks();
+      if(audio) audio.play().catch(()=>{});
+    });
+
+    // --- Cake cutting animation ---
+    cutBtn.addEventListener('click', ()=>{
+      // rotate slice to simulate cut
+      cakeSlice.style.transition = 'transform 900ms cubic-bezier(.2,.9,.3,1)';
+      cakeSlice.style.transform = 'rotate(-35deg) translateX(-6px)';
+      setTimeout(()=>{
+        // small confetti burst
+        triggerConfettiBurst();
+        // animate flame out
+        const flame = document.querySelector('.flame'); if(flame) flame.style.transform='scale(0)';
+      },600);
+      setTimeout(()=>{
+        // proceed to finale
+        cake.classList.add('hidden'); finale.classList.remove('hidden');
+        bigFinale();
+      },1600);
+    });
+
+    // --- Confetti & fireworks helpers (using canvas-confetti) ---
+    function triggerConfettiBurst(){
+      confetti({particleCount:80, spread:130, origin:{y:0.6}});
+    }
+
+    function bigFinale(){
+      // animate final text
+      finalText.style.transform='scale(.6)'; finalText.style.opacity=0;
+      setTimeout(()=>{ finalText.style.transition='all 700ms cubic-bezier(.2,.9,.3,1)'; finalText.style.transform='scale(1)'; finalText.style.opacity=1; },100);
+      // repeating confetti
+      let t=0; const interval = setInterval(()=>{ confetti({particleCount:120,spread:160,origin:{x:Math.random(),y:Math.random()*0.6}}); t++; if(t>8) clearInterval(interval); },350);
+    }
+
+    // --- minimal fireworks background (canvas particles) ---
+    let W=0,H=0; function resizeCanvas(){ W=canvas.width=innerWidth; H=canvas.height=innerHeight }
+    window.addEventListener('resize', resizeCanvas); resizeCanvas();
+
+    // simple fireworks spawner
+    function spawnFireworks(){
+      // randomly shoot bursts for a few seconds
+      let runs=0; const iv = setInterval(()=>{
+        burst(Math.random()*W*0.9 + W*0.05, Math.random()*H*0.4 + H*0.05);
+        runs++; if(runs>14){ clearInterval(iv); }
+      },450);
+    }
+
+    function burst(x,y){
+      const colors = ['#ffdd57','#ff6b6b','#7ee8fa','#80ff72','#c084fc'];
+      const pieces = 24 + Math.floor(Math.random()*20);
+      for(let i=0;i<pieces;i++){
+        (function(){
+          const col = colors[i%colors.length];
+          const life = 900 + Math.random()*900; const angle = Math.random()*Math.PI*2; const speed = 2+Math.random()*6;
+          const vx = Math.cos(angle)*speed; const vy = Math.sin(angle)*speed;
+          const start = performance.now();
+          function draw(now){
+            const t = now - start;
+            const px = x + vx * t*0.07;
+            const py = y + vy * t*0.07 + 0.0009 * t*t*0.001;
+            const alpha = Math.max(0,1 - t/life);
+            ctx.beginPath(); ctx.fillStyle = col; ctx.globalAlpha = alpha; ctx.arc(px,py,2.8,0,Math.PI*2); ctx.fill(); ctx.globalAlpha=1;
+            if(t < life) requestAnimationFrame(draw);
+          }
+          requestAnimationFrame(draw);
+        })();
+      }
+    }
+
+    // keep canvas clearing slowly (so trails look nice)
+    (function loop(){ ctx.fillStyle = 'rgba(2,4,12,0.16)'; ctx.fillRect(0,0,W,H); requestAnimationFrame(loop); })();
+
+    // small helper — also allow swipe on gallery
+    let startX=0; photoImg.addEventListener('touchstart',(e)=>{ startX=e.changedTouches[0].clientX });
+    photoImg.addEventListener('touchend',(e)=>{ const dx=e.changedTouches[0].clientX - startX; if(dx>40) showPhoto(idx-1); else if(dx<-40) showPhoto(idx+1); });
+
+    // helpful: keyboard left/right to navigate
+    window.addEventListener('keydown',(e)=>{ if(gallery.classList.contains('hidden')) return; if(e.key==='ArrowLeft') showPhoto(idx-1); if(e.key==='ArrowRight') showPhoto(idx+1); });
+
+    // small safety: if image missing, show placeholder
+    photoImg.addEventListener('error', ()=>{ photoImg.src='data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500"><rect width="100%" height="100%" fill="#111"/><text x="50%" y="50%" fill="#888" font-size="24" text-anchor="middle" dominant-baseline="middle">Replace assets/images/photo#.jpg</text></svg>' });
+
+  </script>
+</body>
+</html>
